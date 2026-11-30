@@ -254,6 +254,18 @@ def test_scripts_anchor_ignored_without_scripts_dir(tmp_path):
     assert "dangling-reference" not in _rules(lint_content(content, skill_dir=skill_dir))
 
 
+def test_scripts_anchor_ignores_a_script_of_the_enclosing_project(tmp_path):
+    # A bundled skill that ships helpers can still cite the repo's own scripts/ (its test runner).
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "scripts" / "run_tests.sh").write_text("#!/bin/sh\n", encoding="utf-8")
+    skill_dir = tmp_path / "skills" / "my-skill"
+    (skill_dir / "scripts").mkdir(parents=True)
+    (skill_dir / "scripts" / "present.py").write_text("print(1)\n", encoding="utf-8")
+    content = CLEAN + "\nRun scripts/present.py. Test with scripts/run_tests.sh, never scripts/renamed.py.\n"
+    findings = [f for f in lint_content(content, skill_dir=skill_dir) if f.rule == "dangling-reference"]
+    assert len(findings) == 1 and "scripts/renamed.py" in findings[0].message
+
+
 def test_skill_dir_token_target_dangling_without_scripts_dir(tmp_path):
     # ${HERMES_SKILL_DIR}/x is always skill-owned, so it is checked even with no scripts/ dir.
     skill_dir = tmp_path / "my-skill"

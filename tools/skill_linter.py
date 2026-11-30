@@ -195,15 +195,18 @@ def _check_body(body: str, skill_dir: Optional[Path]) -> Iterator[LintFinding]:
         if not (skill_dir / rel).exists():
             yield _warn("dangling-reference", f"body references '{rel}' but that file "
                         f"does not exist in the skill directory.")
-    # A skill that ships its own scripts/ owns every scripts/ path it mentions; a missing one
-    # sends the agent hunting for a helper that was renamed or never committed.
+    # A skill that ships its own scripts/ owns the scripts/ paths it mentions; a missing one
+    # sends the agent hunting for a helper that was renamed or never committed. The exception is
+    # a path that resolves from a directory above the skill: a bundled skill citing its repo's
+    # own scripts/ (the test runner), which is not a missing helper.
     if (skill_dir / "scripts").is_dir():
         for match in re.finditer(r"(?<![\w/])scripts/[\w./-]*[\w-]", body):
             rel = match.group(0)
             if rel in seen or "*" in rel or rel.endswith("/"):
                 continue
             seen.add(rel)
-            if not (skill_dir / rel).exists():
+            if (not (skill_dir / rel).exists()
+                    and not any((parent / rel).exists() for parent in skill_dir.resolve().parents)):
                 yield _warn("dangling-reference", f"body references '{rel}' but that file "
                             f"does not exist in the skill's scripts/ directory.")
     # ${HERMES_SKILL_DIR}/x is skill_view's own expansion, so x is skill-owned with or without a
