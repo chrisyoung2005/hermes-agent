@@ -87,6 +87,28 @@ def test_explicit_target_by_path_and_skill_md(profile):
     assert "2 skill(s) linted" in sink.getvalue()
 
 
+def test_explicit_target_by_category_path(tmp_path, monkeypatch):
+    # skill_view and skill_manage also resolve a skill by its path under the profile's skills root.
+    from agent import skill_utils
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "home"))
+    root = tmp_path / "home" / "skills"
+    _skill(root / "mlops", "axolotl", description="Fine-tune LLMs with Axolotl configs.")
+    monkeypatch.setattr(skill_utils, "get_all_skills_dirs", lambda: [root])
+    monkeypatch.setattr(skill_utils, "get_project_skills_dirs", list)
+    c, sink = _console()
+    assert do_lint(targets=["mlops/axolotl"], console=c) == 0
+    assert "1 skill(s) linted" in sink.getvalue()
+
+
+def test_explicit_target_by_declared_name(profile):
+    # `skills list` shows the declared name, so a skill whose folder is named differently has to
+    # resolve by it: that mismatch is the error the user is trying to see.
+    _skill(profile, "old-folder", description="Render Graphviz diagrams to PNG.", frontmatter_name="graphviz")
+    c, sink = _console()
+    assert do_lint(targets=["graphviz"], console=c) == 1
+    assert "name-dir-mismatch" in sink.getvalue() and "1 skill(s) linted" in sink.getvalue()
+
+
 def test_unknown_target_is_a_usage_error(profile):
     c, sink = _console()
     assert do_lint(targets=["not-installed"], console=c) == 2

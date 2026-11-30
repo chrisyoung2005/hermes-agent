@@ -1154,6 +1154,12 @@ def _lint_scope(targets: list[str], all_skills: bool, lint_dir: Optional[str]):
         else:
             by_name = [d for d in installed if d.name == target]
             if not by_name:
+                # The other forms skill_view and skill_manage resolve: category/name under the
+                # skills root, then the declared name of a skill whose folder is named differently.
+                from tools.skill_manager_tool import _find_skill
+                found = _find_skill(target)
+                by_name = [found["path"]] if found else []
+            if not by_name:
                 return [], False, f"'{target}' is neither a skill directory nor an installed skill name."
             chosen.extend(by_name)
     return chosen, False, None
