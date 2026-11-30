@@ -11,7 +11,6 @@ BOM handling and the prompt description budget stay in one place.
 from __future__ import annotations
 
 import re
-import shutil
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import combinations
@@ -24,6 +23,7 @@ from agent.skill_utils import (
     parse_qualified_name,
     skill_matches_platform,
 )
+from hermes_platform.resolver import locate_command
 
 # Shell utilities already wrapped as native tools; naming them in prose steers
 # the model to a raw shell call. banned token -> native tool to name instead.
@@ -249,7 +249,7 @@ def _check_files(frontmatter: dict[str, Any], skill_dir: Path) -> Iterator[LintF
     commands = prereqs.get("commands") if isinstance(prereqs, dict) else None
     commands = [commands] if isinstance(commands, str) else commands
     if isinstance(commands, list) and skill_matches_platform(frontmatter):
-        missing = [str(c) for c in commands if str(c).strip() and shutil.which(str(c).strip()) is None]
+        missing = [str(c) for c in commands if str(c).strip() and not locate_command(str(c).strip()).command]
         if missing:
             yield _warn("missing-command", f"prerequisites.commands {missing} not found on PATH; "
                         "the skill's commands will fail until they are installed.")
