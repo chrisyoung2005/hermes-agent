@@ -276,6 +276,18 @@ def test_skill_dir_token_target_dangling_without_scripts_dir(tmp_path):
     assert len(findings) == 1 and "bin/gone.py" in findings[0].message
 
 
+def test_path_patterns_and_directories_are_not_checked_as_files(tmp_path):
+    # A token that runs on into a glob, a variable or a "/" is a pattern or a directory; checking
+    # the prefix before it as a file reports a helper that was never meant to exist.
+    skill_dir = tmp_path / "my-skill"
+    (skill_dir / "scripts").mkdir(parents=True)
+    content = CLEAN + ("\nRun scripts/run_*.sh or scripts/job-$NAME.sh; output lands in scripts/.cache/ here.\n"
+                       "Also `${HERMES_SKILL_DIR}/bin/run_*.sh` and `${HERMES_SKILL_DIR}/out/`.\n"
+                       "Then scripts/gone.py.\n")
+    findings = [f for f in lint_content(content, skill_dir=skill_dir) if f.rule == "dangling-reference"]
+    assert len(findings) == 1 and "scripts/gone.py" in findings[0].message
+
+
 def test_prerequisite_commands_checked_against_path(tmp_path, monkeypatch):
     skill_dir = tmp_path / "my-skill"
     skill_dir.mkdir()

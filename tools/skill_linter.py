@@ -199,10 +199,13 @@ def _check_body(body: str, skill_dir: Optional[Path]) -> Iterator[LintFinding]:
     # sends the agent hunting for a helper that was renamed or never committed. The exception is
     # a path that resolves from a directory above the skill: a bundled skill citing its repo's
     # own scripts/ (the test runner), which is not a missing helper.
+    # In both patterns below, a token that runs on into a glob, a variable, a placeholder or a "/"
+    # is a pattern or a directory, so the prefix matched so far is not checked as one exact file.
+    runs_on = re.compile(r"[*{$<%/]")
     if (skill_dir / "scripts").is_dir():
         for match in re.finditer(r"(?<![\w/])scripts/[\w./-]*[\w-]", body):
             rel = match.group(0)
-            if rel in seen or "*" in rel or rel.endswith("/"):
+            if rel in seen or "*" in rel or rel.endswith("/") or runs_on.match(body, match.end()):
                 continue
             seen.add(rel)
             if (not (skill_dir / rel).exists()
@@ -213,7 +216,8 @@ def _check_body(body: str, skill_dir: Optional[Path]) -> Iterator[LintFinding]:
     # scripts/ dir; a missing target is a command that fails the first time the agent runs it.
     for match in re.finditer(r"\$\{HERMES_SKILL_DIR\}/([\w./-]*[\w-])", body):
         rel = match.group(1)
-        if rel not in seen and "*" not in rel and not (skill_dir / rel).exists():
+        if (rel not in seen and "*" not in rel and not runs_on.match(body, match.end())
+                and not (skill_dir / rel).exists()):
             seen.add(rel)
             yield _warn("dangling-reference", f"body runs '${{HERMES_SKILL_DIR}}/{rel}' but that "
                         f"file does not exist in the skill directory.")
