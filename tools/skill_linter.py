@@ -333,6 +333,8 @@ def _check_bland_triggers(entries: Sequence[tuple[str, Path, dict[str, Any]]]) -
         desc = str(frontmatter.get("description", "")).strip().strip("'\"")
         if not desc:
             continue  # the hard validator rejects a missing description
+        if any(ch.isalpha() and not ch.isascii() for ch in desc):
+            continue  # scored on ASCII words only, so a non-English description can't be judged
         tokens = _content_tokens(desc) - _content_tokens(name.replace("-", " ").replace("_", " "))
         if len(tokens) < _MIN_TRIGGER_TOKENS:
             yield LintFinding(WARNING, "bland-trigger",

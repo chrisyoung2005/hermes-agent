@@ -351,6 +351,16 @@ def test_bland_trigger_discounts_the_skill_name_itself(tmp_path):
     assert [f.skill for f in findings] == ["kubernetes-tools"]
 
 
+def test_bland_trigger_skips_descriptions_it_cannot_score(tmp_path):
+    # The rule counts ASCII words, so a specific Chinese description would otherwise always warn.
+    from tools.skill_linter import lint_collection
+    a = _skill(tmp_path, "deploy-zh", "当用户需要把服务部署到生产环境时使用。")
+    b = _skill(tmp_path, "deploy-mixed", "用 Docker 部署服务。")
+    c = _skill(tmp_path, "helper", "Helps with tasks.")
+    findings = [f for f in lint_collection([a, b, c]) if f.rule == "bland-trigger"]
+    assert [f.skill for f in findings] == ["helper"]
+
+
 def test_lint_collection_skips_unreadable_and_empty(tmp_path):
     from tools.skill_linter import lint_collection
     assert lint_collection([]) == []
